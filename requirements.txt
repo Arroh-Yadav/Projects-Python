@@ -1,0 +1,10 @@
+streamlit>=1.32.0
+python-docx>=1.1.0
+pypdf>=4.0.0
+scikit-learn>=1.4.0
+
+# Optional LLM providers (install only if you want live LLM calls)
+openai
+# NOTE: Google Gemini client package name may vary. Install the official Google Generative AI
+# package listed by Google (e.g., `pip install google-generative-ai` or `pip install google-generativeai`) only
+# after confirming the correct package for your environment. It was omitted here due to distribution mismatch.

@@ -1,0 +1,13 @@
+[
+  "Python", "Java", "JavaScript", "TypeScript", "C++", "C#", "Go", "Rust", "Ruby", "PHP", "Swift", "Kotlin", "Scala", "R",
+  "SQL", "NoSQL", "PostgreSQL", "MySQL", "MongoDB", "Redis", "Elasticsearch", "DynamoDB", "SQLite", "Oracle",
+  "AWS", "Azure", "GCP", "Google Cloud", "Docker", "Kubernetes", "Terraform", "Ansible", "CI/CD", "Jenkins", "GitHub Actions",
+  "React", "Angular", "Vue", "Next.js", "Node.js", "Express", "Django", "Flask", "FastAPI", "Spring Boot", "Rails",
+  "HTML", "CSS", "REST API", "GraphQL", "Microservices", "Agile", "Scrum",
+  "Machine Learning", "Deep Learning", "TensorFlow", "PyTorch", "Scikit-learn", "Pandas", "NumPy", "Data Analysis",
+  "NLP", "Computer Vision", "LLM", "Generative AI", "OpenAI",
+  "Git", "Linux", "Bash", "Shell", "Networking", "Security", "DevOps", "SRE",
+  "Tableau", "Power BI", "Excel", "Spark", "Hadoop", "Kafka", "Airflow", "ETL",
+  "Streamlit", "Jupyter", "Unit Testing", "TDD", "API Design", "System Design",
+  "Leadership", "Communication", "Project Management", "Jira", "Confluence"
+]
