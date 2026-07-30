@@ -97,22 +97,94 @@ def _call_openai(resume_text: str, job_text: str) -> AnalysisResult:
 
 
 def _call_gemini(resume_text: str, job_text: str) -> AnalysisResult:
-    # Attempt to use google-generative-ai if installed
+    # Prefer the new google-genai (google.genai) package. Fall back to the older
+    # google.generativeai interface if present for backward compatibility.
+    prompt = SYSTEM_PROMPT + "\n" + USER_PROMPT_TEMPLATE.format(job_description=job_text, resume=resume_text)
+
+    # Try modern client first
     try:
-        import google.generativeai as genai
-    except Exception as e:
-        raise NotImplementedError("google.generativeai library not installed") from e
+        import google.genai as genai
+        from google.genai import types
+    except Exception:
+        genai = None
+        types = None
+
+    if genai:
+        # Create client (will pick up env var if api_key omitted)
+        client = genai.Client(api_key=config.GEMINI_API_KEY) if config.GEMINI_API_KEY else genai.Client()
+
+        # Build request payload using types when available, otherwise use dicts
+        try:
+            content_part = types.Part.from_text(text=prompt) if types is not None else {'text': prompt}
+            cfg = types.GenerateContentConfig(temperature=0, max_output_tokens=1024) if types is not None else {'temperature': 0, 'max_output_tokens': 1024}
+            response = client.models.generate_content(model=config.GEMINI_MODEL, contents=content_part, config=cfg)
+
+            # Attempt to extract text from common response shapes
+            content = None
+            try:
+                # response.output -> list -> content -> list -> text
+                if hasattr(response, 'output') and response.output:
+                    first_out = response.output[0]
+                    if hasattr(first_out, 'content') and first_out.content:
+                        first_part = first_out.content[0]
+                        content = getattr(first_part, 'text', None) or (first_part.get('text') if isinstance(first_part, dict) else None)
+                if not content and hasattr(response, 'candidates') and response.candidates:
+                    cand = response.candidates[0]
+                    content = getattr(cand, 'content', None) or (cand.get('content') if isinstance(cand, dict) else None)
+            except Exception:
+                content = None
+
+            if not content:
+                # fallback to common attributes
+                content = getattr(response, 'text', None) or getattr(response, 'content', None) or str(response)
+
+            content = (content or '').strip()
+        except Exception as e:
+            logger.exception("google.genai call failed; falling back to older client or local analyzer. Error: %s", e)
+            content = None
+
+        if content:
+            try:
+                parsed = json.loads(content)
+                score = parsed.get("matching_score")
+                matching_skills = parsed.get("matching_skills", [])
+                missing_skills = parsed.get("missing_skills", [])
+                verdict = parsed.get("recommendation")
+                reason = parsed.get("recommendation_reason", "")
+                prep = parsed.get("preparation_tips", [])
+                further = parsed.get("further_help_steps", [])
+
+                rec = Recommendation(verdict=verdict, reason=reason, color=_map_recommendation_color(verdict))
+
+                return AnalysisResult(
+                    matching_score=float(score) if score is not None else 0.0,
+                    matching_skills=list(matching_skills),
+                    missing_skills=list(missing_skills),
+                    recommendation=rec,
+                    preparation_tips=list(prep),
+                    further_help_steps=list(further),
+                )
+            except Exception:
+                logger.exception("Failed to parse Gemini (google.genai) response as JSON; falling back to local analyzer.")
+                return analyze(resume_text, job_text)
+
+    # If google.genai not available or failed, try older google.generativeai package
+    try:
+        import google.generativeai as genai_old
+    except Exception:
+        raise NotImplementedError("No supported Google Gemini client installed (google-genai or google.generativeai)")
 
     if not config.GEMINI_API_KEY:
         raise RuntimeError("GEMINI_API_KEY not configured")
 
-    genai.configure(api_key=config.GEMINI_API_KEY)
-
-    prompt = SYSTEM_PROMPT + "\n" + USER_PROMPT_TEMPLATE.format(job_description=job_text, resume=resume_text)
-
-    # Basic call — actual API may differ depending on package version; treat as experimental
-    response = genai.generate_text(model=config.GEMINI_MODEL, prompt=prompt, max_output_tokens=1024)
-    content = response.text.strip()
+    # Older client configuration
+    try:
+        genai_old.configure(api_key=config.GEMINI_API_KEY)
+        response = genai_old.generate_text(model=config.GEMINI_MODEL, prompt=prompt, max_output_tokens=1024)
+        content = getattr(response, 'text', '')
+    except Exception as e:
+        logger.exception("Legacy google.generativeai call failed; falling back to local analyzer. Error: %s", e)
+        return analyze(resume_text, job_text)
 
     try:
         parsed = json.loads(content)
